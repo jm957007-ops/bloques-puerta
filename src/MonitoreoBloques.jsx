@@ -23,7 +23,7 @@ const BLOQUES = [
 ];
 
 const CAP_MAX = 6; // Máximo de contenedores por bloque
-const PIN_ADMIN = "2468"; // 🔑 CAMBIA este PIN por el que quieras usar
+const PIN_ADMIN = "1234"; // 🔑 CAMBIA este PIN por el que quieras usar
 
 // Documento compartido en Firestore (todos leen y escriben aquí)
 const TABLERO_REF = doc(db, "tableros", "puerto");
@@ -38,7 +38,7 @@ const tableroInicial = () => ({
   datos: datosIniciales(),
   ocultos: [],
   citasPendientes: 0,
-  bloquesEnEspera: 0,
+  bloquesEnEspera: "",
   ultimaActualizacion: null,
 });
 
@@ -103,7 +103,7 @@ export default function MonitoreoBloques() {
             citasPendientes:
               typeof d.citasPendientes === "number" ? d.citasPendientes : 0,
             bloquesEnEspera:
-              typeof d.bloquesEnEspera === "number" ? d.bloquesEnEspera : 0,
+              typeof d.bloquesEnEspera === "string" ? d.bloquesEnEspera : "",
             ultimaActualizacion: d.ultimaActualizacion || null,
           });
         } else {
@@ -156,13 +156,9 @@ export default function MonitoreoBloques() {
     const t = tableroRef.current;
     guardar(conSello({ ...t, citasPendientes: Math.max(0, parseInt(valor, 10) || 0) }));
   };
-  const cambiarEspera = (delta) => {
+  const fijarEspera = (texto) => {
     const t = tableroRef.current;
-    guardar(conSello({ ...t, bloquesEnEspera: Math.max(0, t.bloquesEnEspera + delta) }));
-  };
-  const fijarEspera = (valor) => {
-    const t = tableroRef.current;
-    guardar(conSello({ ...t, bloquesEnEspera: Math.max(0, parseInt(valor, 10) || 0) }));
+    guardar(conSello({ ...t, bloquesEnEspera: String(texto).slice(0, 120) }));
   };
   const ocultarBloque = (b) => {
     const t = tableroRef.current;
@@ -324,16 +320,6 @@ export default function MonitoreoBloques() {
             onFijar={fijarCitas}
           />
           <TarjetaResumen
-            icono={<Hourglass size={18} />}
-            etiqueta="Bloques en espera"
-            valor={tablero.bloquesEnEspera}
-            color="violet"
-            editable={esAdmin}
-            onMenos={() => cambiarEspera(-1)}
-            onMas={() => cambiarEspera(1)}
-            onFijar={fijarEspera}
-          />
-          <TarjetaResumen
             icono={<Truck size={18} />}
             etiqueta="Cargando"
             valor={totales.enDescarga}
@@ -345,6 +331,13 @@ export default function MonitoreoBloques() {
             valor={totales.saturados}
             color={totales.saturados > 0 ? "red" : "slate"}
           />
+          <div className="col-span-2">
+            <TarjetaEspera
+              texto={tablero.bloquesEnEspera}
+              editable={esAdmin}
+              onFijar={fijarEspera}
+            />
+          </div>
         </section>
 
         {/* Columna de bloques */}
@@ -445,6 +438,50 @@ function TarjetaResumen({ icono, etiqueta, valor, color, editable, onMenos, onMa
         </div>
       ) : (
         <div className="text-3xl font-black mt-auto pt-0.5 tabular-nums">{valor}</div>
+      )}
+    </div>
+  );
+}
+
+function TarjetaEspera({ texto, editable, onFijar }) {
+  const nombres = texto
+    .split(/[,\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="rounded-xl border border-violet-200 bg-violet-50 text-violet-700 p-3">
+      <div className="flex items-center gap-1.5 text-xs font-semibold">
+        <Hourglass size={18} />
+        <span>Bloques en espera</span>
+        {nombres.length > 0 && (
+          <span className="ml-auto text-[11px] font-bold bg-violet-200 text-violet-800 px-2 py-0.5 rounded-full">
+            {nombres.length}
+          </span>
+        )}
+      </div>
+
+      {editable ? (
+        <input
+          type="text"
+          value={texto}
+          onChange={(e) => onFijar(e.target.value)}
+          placeholder="Ej. 10K, 9J, 8H"
+          className="w-full mt-2 bg-white border border-violet-200 rounded-lg px-3 py-2 text-base font-bold tracking-wide uppercase outline-none focus:border-violet-500 placeholder:font-normal placeholder:normal-case placeholder:text-violet-300"
+        />
+      ) : nombres.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {nombres.map((n, i) => (
+            <span
+              key={`${n}-${i}`}
+              className="bg-white border border-violet-200 rounded-md px-2 py-1 text-base font-black tracking-wide"
+            >
+              {n}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="text-sm text-violet-400 mt-2">Ninguno</div>
       )}
     </div>
   );
